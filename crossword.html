@@ -1,0 +1,213 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>8x8 Crossword</title>
+<style>
+  body{font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial;margin:12px;color:#111}
+  .container{display:flex;gap:20px;flex-wrap:wrap}
+  .grid{line-height:0}
+  table.crossword{border-collapse:collapse}
+  table.crossword td{
+    width:44px;
+    height:44px;
+    border:1px solid #000; /* bold black border */
+    position:relative;
+    padding:0;
+    background:#fff;
+  }
+  table.crossword td.black{background:#111}
+  input.cell{
+    width:100%;
+    height:100%;
+    border:0;
+    text-align:center;
+    font-size:20px;
+    text-transform:uppercase;
+    outline:none;
+    box-sizing:border-box;
+  }
+  span.num{position:absolute;left:4px;top:2px;font-size:11px;color:#333}
+  .clues{max-width:420px}
+  .clues h3{margin:6px 0 4px}
+  .clue{cursor:pointer;padding:6px;border-radius:4px}
+  .clue:hover{background:#f0f0f0}
+  .controls{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+  button{padding:8px 12px;border-radius:6px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  .small{font-size:13px;color:#666}
+  @media (max-width:520px){ table.crossword td{width:36px;height:36px} }
+</style>
+</head>
+<body>
+<h2 style="margin:0 0 8px">8×8 Crossword</h2>
+<div class="container">
+  <div>
+    <div id="gridWrap" class="grid"></div>
+    <div class="controls">
+      <button id="revealBtn">Reveal</button>
+      <button id="clearBtn">Clear</button>
+      <div class="small" style="align-self:center">Classic crossword — fill in; use Reveal to show solution.</div>
+    </div>
+  </div>
+
+  <div class="clues">
+    <h3>Across</h3>
+    <div id="acrossList"></div>
+    <h3>Down</h3>
+    <div id="downList"></div>
+  </div>
+</div>
+
+<script>
+// Puzzle data — matches the grid and clue list you provided
+const puzzle = {
+  width: 8,
+  height: 8,
+  cells: [
+    ".", ".", "B", "A", "M", ".", ".", ".",
+    ".", "R", "E", "S", "E", "T", ".", ".",
+    ".", "E", "C", "K", "H", "A", "U", "S",
+    "U", "G", "H", ".", ".", "F", "L", "A",
+    "F", "A", "D", ".", ".", "F", "T", "W",
+    "C", "L", "E", "A", "N", "E", "R", ".",
+    ".", ".", "L", "A", "T", "T", "A", ".",
+    ".", ".", ".", "A", "H", "A", ".", "."
+  ],
+  across: [
+    {n:1,row:0,col:2,len:3,clue:"BAM NYC arts institution"},
+    {n:4,row:1,col:1,len:5,clue:"RESET what you do to a computer"},
+    {n:6,row:2,col:1,len:7,clue:"ECKHAUS with 16 across, NYC fashion brand"},
+    {n:9,row:3,col:0,len:3,clue:"UGH a reaction"},
+    {n:10,row:3,col:5,len:3,clue:"FLA a state"},
+    {n:11,row:4,col:0,len:3,clue:"FAD flip flops"},
+    {n:12,row:4,col:5,len:3,clue:"FTW gamer lingo"},
+    {n:13,row:5,col:0,len:7,clue:"CLEANER what you need for sneakers"},
+    {n:16,row:6,col:2,len:5,clue:"LATTA see 6a"},
+    {n:17,row:7,col:3,len:3,clue:"AHA a moment"}
+  ],
+  down: [
+    {n:1,row:0,col:2,len:7,clue:"BECHDEL a test"},
+    {n:2,row:0,col:3,len:3,clue:"ASK a question"},
+    {n:3,row:0,col:4,len:3,clue:"MEH a so so reaction"},
+    {n:4,row:1,col:1,len:5,clue:"REGAL like a king"},
+    {n:5,row:1,col:5,len:7,clue:"TAFFETA a material"},
+    {n:7,row:2,col:6,len:5,clue:"ULTRA very"},
+    {n:8,row:2,col:7,len:3,clue:"SAW like the movie"},
+    {n:9,row:3,col:0,len:3,clue:"UFC fighting"},
+    {n:14,row:5,col:3,len:3,clue:"AAA car service"},
+    {n:15,row:5,col:4,len:3,clue:"NTH the degree"}
+  ]
+};
+
+function buildGrid() {
+  const wrap = document.getElementById("gridWrap");
+  const table = document.createElement("table");
+  table.className = "crossword";
+  const {width,height,cells} = puzzle;
+  let idx = 0;
+  for(let r=0;r<height;r++){
+    const tr = document.createElement("tr");
+    for(let c=0;c<width;c++){
+      const td = document.createElement("td");
+      const val = cells[idx];
+      if(val === "." || val === null){ td.className = "black"; }
+      else {
+        const input = document.createElement("input");
+        input.maxLength = 1;
+        input.className = "cell";
+        input.dataset.r = r;
+        input.dataset.c = c;
+        input.dataset.idx = idx;
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        // allow only letters
+        input.addEventListener("input", e => {
+          e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, "");
+        });
+        td.appendChild(input);
+
+        const num = getCellNumber(r,c);
+        if(num) {
+          const span = document.createElement("span");
+          span.className = "num";
+          span.textContent = num;
+          td.appendChild(span);
+        }
+      }
+      tr.appendChild(td);
+      idx++;
+    }
+    table.appendChild(tr);
+  }
+  wrap.innerHTML = "";
+  wrap.appendChild(table);
+}
+
+function getCellNumber(r,c){
+  const i = r*puzzle.width + c;
+  if(puzzle.cells[i] === "." || puzzle.cells[i] == null) return null;
+  const isStartAcross = (c===0 || puzzle.cells[r*puzzle.width + (c-1)] === ".");
+  const isStartDown = (r===0 || puzzle.cells[(r-1)*puzzle.width + c] === ".");
+  if(isStartAcross || isStartDown) {
+    for(const a of puzzle.across) if(a.row===r && a.col===c) return a.n;
+    for(const d of puzzle.down) if(d.row===r && d.col===c) return d.n;
+  }
+  return null;
+}
+
+function renderClues() {
+  const acrossDiv = document.getElementById("acrossList");
+  const downDiv = document.getElementById("downList");
+  acrossDiv.innerHTML = "";
+  downDiv.innerHTML = "";
+  puzzle.across.forEach(a=>{
+    const el = document.createElement("div");
+    el.className="clue";
+    el.dataset.row = a.row;
+    el.dataset.col = a.col;
+    el.textContent = a.n + ". " + a.clue;
+    el.addEventListener("click", ()=> focusCell(a.row,a.col));
+    acrossDiv.appendChild(el);
+  });
+  puzzle.down.forEach(d=>{
+    const el = document.createElement("div");
+    el.className="clue";
+    el.dataset.row = d.row;
+    el.dataset.col = d.col;
+    el.textContent = d.n + ". " + d.clue;
+    el.addEventListener("click", ()=> focusCell(d.row,d.col));
+    downDiv.appendChild(el);
+  });
+}
+
+function focusCell(r,c){
+  const idx = r*puzzle.width + c;
+  const cell = document.querySelector("input.cell[data-idx=\""+idx+"\"]");
+  if(cell) { cell.focus(); cell.select(); }
+}
+
+function revealAll(){
+  const inputs = document.querySelectorAll("input.cell");
+  inputs.forEach(inp=>{
+    const idx = parseInt(inp.dataset.idx,10);
+    const solution = puzzle.cells[idx];
+    if(!solution || solution === ".") return;
+    inp.value = solution;
+  });
+}
+
+function clearAll(){
+  const inputs = document.querySelectorAll("input.cell");
+  inputs.forEach(inp=>{ inp.value = ""; });
+}
+
+document.getElementById("revealBtn").addEventListener("click", ()=> revealAll());
+document.getElementById("clearBtn").addEventListener("click", ()=> clearAll());
+
+buildGrid();
+renderClues();
+setTimeout(()=>{ focusCell(0,2); },120);
+</script>
+</body>
+</html>
